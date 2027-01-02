@@ -71,6 +71,7 @@ const mobileNavLinkClass = (prefix: string) =>
   <head>
     <meta charset="UTF-8" />
     <meta name="description" content={description} />
+    {process.env.PREVIEW_PR && <meta name="robots" content="noindex, nofollow" />}
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href={getPath('/favicon.svg')} />
     <link rel="canonical" href={canonicalURL} />

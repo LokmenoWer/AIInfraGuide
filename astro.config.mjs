@@ -9,14 +9,19 @@ import rehypeKatex from 'rehype-katex';
 import rehypeTableWrap from './src/utils/rehype-table-wrap.mjs';
 import rehypeReferences from './src/utils/rehype-references.mjs';
 
+const owner = (process.env.GITHUB_REPOSITORY_OWNER || 'caomaolufei').toLowerCase();
+const preview = process.env.PREVIEW_PR;
+if (preview && !/^[1-9]\d*$/.test(preview)) throw new Error('Invalid PREVIEW_PR');
+const base = preview ? `/AIInfraGuide/pr/${preview}` : '/AIInfraGuide';
+
 export default defineConfig({
-  site: 'https://caomaolufei.github.io',
-  base: '/AIInfraGuide',
+  site: `https://${owner}.github.io`,
+  base,
   redirects: {
-    '/inference/模块四-推理优化/第6章-分布式推理/65-多节点部署': '/AIInfraGuide/inference/模块四-推理优化/第6章-分布式推理/66-多节点部署',
-    '/inference/模块四-推理优化/第6章-分布式推理/66-vllm分布式部署实战': '/AIInfraGuide/inference/模块四-推理优化/第6章-分布式推理/67-vllm分布式部署实战',
+    '/inference/模块四-推理优化/第6章-分布式推理/65-多节点部署': `${base}/inference/模块四-推理优化/第6章-分布式推理/66-多节点部署`,
+    '/inference/模块四-推理优化/第6章-分布式推理/66-vllm分布式部署实战': `${base}/inference/模块四-推理优化/第6章-分布式推理/67-vllm分布式部署实战`,
   },
-  integrations: [tailwind(), sitemap()],
+  integrations: [tailwind(), !preview && sitemap()],
   experimental: {
     contentLayer: true,
   },
