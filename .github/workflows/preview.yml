@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   preview:
+    # Previews share the production origin. Do not publish code from external forks.
     if: github.event.pull_request.head.repo.id == github.event.repository.id
     runs-on: ubuntu-latest
     steps:
@@ -27,13 +28,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
+      - name: Build preview and search index
         env:
           PREVIEW_PR: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # GITHUB_SHA is the PR test merge. A random suffix also separates reruns.
+          export PREVIEW_VERSION="${HEAD_SHA:0:12}-${GITHUB_SHA:0:12}-$(openssl rand -hex 12)"
+          npm run build
+          mkdir "$RUNNER_TEMP/preview"
+          mv dist "$RUNNER_TEMP/preview/$PREVIEW_VERSION"
       - uses: actions/upload-artifact@v6
         with:
-          name: preview-${{ github.event.number }}
-          path: dist
+          name: preview-${{ github.event.number }}-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/preview
           if-no-files-found: error
           overwrite: true
-          retention-days: 30
+          retention-days: 7
