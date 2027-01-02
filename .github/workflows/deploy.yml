@@ -4,41 +4,65 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Build PR preview"]
+    types: [completed]
+  # Cleanup only. This workflow never checks out a PR branch.
+  pull_request_target:
+    branches: [main]
+    types: [closed]
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   build:
+    if: >-
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.id == github.event.repository.id) ||
+      (github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.id == github.event.repository.id)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      previews: ${{ steps.assemble.outputs.previews }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: "20"
-          cache: "npm"
+          ref: main
+          persist-credentials: false
 
-      - name: Install dependencies
-        run: npm ci
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
 
-      - name: Build
-        run: npm run build
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
 
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Include previews for open PRs
+        id: assemble
+        run: node .github/scripts/assemble.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: ./dist
 
   deploy:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -48,3 +72,26 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+
+  comment:
+    needs: [build, deploy]
+    if: needs.build.outputs.previews != '[]' || github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Update the preview comment after deployment
+        run: node .github/scripts/comment.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE_URL: ${{ needs.deploy.outputs.url }}
+          PREVIEWS: ${{ needs.build.outputs.previews }}
+          CLOSED_PR: ${{ github.event.pull_request.number }}

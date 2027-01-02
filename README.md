@@ -2,7 +2,7 @@
 
 > 从零开始深入理解 AI Infra 的核心全栈技术
 
-**在线浏览：[https://caomaolufei.github.io/AIInfraGuide/](https://caomaolufei.github.io/AIInfraGuide/)** ｜ [更新日志](https://caomaolufei.github.io/AIInfraGuide/blog/update-log/)
+**[本仓库在线版](https://lokmenower.github.io/AIInfraGuide/)** ｜ [更新日志](https://lokmenower.github.io/AIInfraGuide/blog/update-log/) ｜ [上游原站](https://caomaolufei.github.io/AIInfraGuide/)
 
 本项目系统梳理 AI Infra 的技术栈，从 GPU 硬件、CUDA 编程与算子优化，到分布式训练和推理优化，帮助工程师建立完整的 AI 基础设施知识体系。另设面试宝典板块，收录 180+ 场面试真题，覆盖 60+ 家公司。
 
@@ -303,6 +303,25 @@ AIInfraGuide 是一个**开源、系统、面向实践**的 AI Infra 知识库�
 ---
 
 <br>
+
+## 🚀 本地运行
+
+使用 Node.js 22，在项目根目录安装依赖并启动开发服务器。
+
+```bash
+npm ci
+npm run dev
+```
+
+打开 [本地站点](http://localhost:4321/AIInfraGuide/)。首次使用全文搜索前运行一次 `npm run build` 生成 Pagefind 索引。运行 `npm test` 检查预览链接和评论逻辑。
+
+### 在 PR 中预览页面
+
+从本仓库的分支向 `main` 提交 PR。部署完成后，GitHub Actions 会在 PR 中留下预览首页和改动页面的链接。继续推送时会更新同一条评论。合并或关闭 PR 后，对应的预览目录会在下次部署时移除。
+
+- 教程优先使用模块地址。博客、面试题和独立页面也支持直达链接。草稿、已删除的文件和没有生成页面的改动不会产生无效链接。评论最多列出 25 个页面。
+- 在仓库的 **Settings → Pages** 中选择 **GitHub Actions** 作为发布来源。预览与正式站共享公开域名，只有同仓库分支才会生成预览，外部 fork 的 PR 不会发布。
+- `Build PR preview` 只读构建分支，`Deploy to GitHub Pages` 从 `main` 构建正式站，并把仍开放的 PR 对应版本放到 `/AIInfraGuide/pr/<编号>/`。构建产物保留 30 天，过期后可重新运行预览工作流。
 
 ## 🤝 欢迎参与贡献
 
