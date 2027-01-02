@@ -10,9 +10,11 @@ import rehypeTableWrap from './src/utils/rehype-table-wrap.mjs';
 import rehypeReferences from './src/utils/rehype-references.mjs';
 
 const owner = (process.env.GITHUB_REPOSITORY_OWNER || 'caomaolufei').toLowerCase();
-const preview = process.env.PREVIEW_PR;
-if (preview && !/^[1-9]\d*$/.test(preview)) throw new Error('Invalid PREVIEW_PR');
-const base = preview ? `/AIInfraGuide/pr/${preview}` : '/AIInfraGuide';
+const { PREVIEW_PR: preview, PREVIEW_VERSION: version } = process.env;
+if (preview && (!/^[1-9]\d*$/.test(preview) || !/^[a-f0-9]{12}-[a-f0-9]{12}-[a-f0-9]{24}$/.test(version))) {
+  throw new Error('Invalid preview PR or version');
+}
+const base = preview ? `/AIInfraGuide/pr/${preview}/${version}` : '/AIInfraGuide';
 
 export default defineConfig({
   site: `https://${owner}.github.io`,
