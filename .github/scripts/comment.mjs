@@ -23,11 +23,13 @@ async function waitForCommit(url, sha) {
   throw new Error(`Preview not live at ${url} for ${sha}`);
 }
 
-for (const { number, sha, pages } of JSON.parse(process.env.PREVIEWS)) {
-  const url = `${process.env.SITE_URL.replace(/\/$/, '')}/pr/${number}/`;
-  await waitForCommit(url, sha);
+for (const { number, sha, version, expires, pages } of JSON.parse(process.env.PREVIEWS)) {
+  const url = `${process.env.SITE_URL.replace(/\/$/, '')}/pr/${number}/${version}/`;
+  if (version) await waitForCommit(url, sha);
   const pr = api(`pulls/${number}`);
-  if (pr.state === 'open' && pr.head.sha === sha) upsert(number, commentBody(url, sha, pages));
+  if (pr.state !== 'open' || pr.head.sha !== sha) continue;
+  if (version) upsert(number, commentBody(url, sha, pages, expires));
+  else upsert(number, `${marker}\n旧版预览已下线。推送新提交或重新运行预览工作流可生成新链接。`, false);
 }
 
 const closed = Number(process.env.CLOSED_PR);

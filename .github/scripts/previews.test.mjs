@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { changedPages, commentBody, findComment, marker, matchesHead } from './previews.mjs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { changedPages, commentBody, findComment, marker, matchesHead, previewVersion } from './previews.mjs';
 
 const source = 'docs/guides/模块一/3.1 AI Infra.md';
 const title = '3.1 AI Infra';
@@ -33,22 +36,39 @@ test('only uses local paths and escapes Markdown in the comment', () => {
   for (const path of ['//other/', '/%2e%2e/', '/bad%/', 'https://other/', '/%5cother/']) {
     assert.deepEqual(changedPages(files, [{ source, path, title }], () => true), []);
   }
-  const body = commentBody('https://example.org/pr/1/', '12345678',
-    [{ title: '[link](url)\n@team', path: '/a b/中文(1)/' }]);
-  assert.ok(body.includes('https://example.org/pr/1/a%20b/%E4%B8%AD%E6%96%87%281%29/'));
+  const url = 'https://example.org/pr/1/123456789abc-aaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbb/';
+  const body = commentBody(url, '123456789abc',
+    [{ title: '[link](url)\n@team', path: '/a b/中文(1)/' }], 1800000000);
+  assert.ok(body.includes(url + 'a%20b/%E4%B8%AD%E6%96%87%281%29/'));
+  assert.match(body, /2027-01-15 08:00 UTC/);
   assert.ok(!body.includes('@team') && !body.includes('[link]'));
-  assert.match(commentBody('https://example.org/', 'abcd', []), /没有可单独预览/);
+  assert.match(commentBody(url, 'abcd', [], 1800000000), /没有可单独预览/);
 });
 
 test('ignores stale commits, forks and expired artifacts', () => {
   const repo = { id: 9 };
   const pr = { base: { repo }, head: { repo, sha: 'abc', ref: 'docs' } };
   const run = { head_repository_id: 9, head_sha: 'abc', head_branch: 'docs' };
-  assert.ok(matchesHead({ workflow_run: run }, pr));
-  assert.ok(!matchesHead({ expired: true, workflow_run: run }, pr));
+  const artifact = { workflow_run: run, expires_at: new Date(2000).toISOString() };
+  assert.ok(matchesHead(artifact, pr, 1999));
+  assert.ok(!matchesHead(artifact, pr, 2000));
+  assert.ok(!matchesHead({ ...artifact, expired: true }, pr, 1999));
   for (const change of [{ head_sha: 'def' }, { head_repository_id: 10 }, { head_branch: 'main' }]) {
-    assert.ok(!matchesHead({ workflow_run: { ...run, ...change } }, pr));
+    assert.ok(!matchesHead({ ...artifact, workflow_run: { ...run, ...change } }, pr, 1999));
   }
+});
+
+test('only accepts one versioned directory matching the PR head', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const sha = '123456789abc' + '0'.repeat(28);
+  const version = '123456789abc-aaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbb';
+  assert.throws(() => previewVersion(dir, sha));
+  mkdirSync(join(dir, version));
+  assert.equal(previewVersion(dir, sha), version);
+  assert.throws(() => previewVersion(dir, 'f'.repeat(40)));
+  mkdirSync(join(dir, 'other'));
+  assert.throws(() => previewVersion(dir, sha));
 });
 
 test('reuses only the preview comment written by GitHub Actions', () => {

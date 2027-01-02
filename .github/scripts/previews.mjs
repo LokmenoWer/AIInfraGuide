@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 
 export function api(path, ...args) {
   const endpoint = `repos/${process.env.GITHUB_REPOSITORY}/${path}`;
@@ -11,11 +12,16 @@ export function list(path) {
 }
 
 // Never publish an artifact from a different repository, branch or revision.
-export function matchesHead(artifact, pr) {
-  const run = artifact.workflow_run;
-  return !artifact.expired && run?.head_repository_id === pr.base.repo.id &&
-    pr.head.repo?.id === pr.base.repo.id && run.head_branch === pr.head.ref &&
-    run.head_sha === pr.head.sha;
+export function matchesHead({ expired, expires_at, workflow_run: run }, { head, base }, now = Date.now()) {
+  return !expired && Date.parse(expires_at) > now && head.repo?.id === base.repo.id &&
+    run?.head_repository_id === base.repo.id && run.head_branch === head.ref && run.head_sha === head.sha;
+}
+
+export function previewVersion(root, sha) {
+  const [folder, extra] = readdirSync(root, { withFileTypes: true });
+  if (extra || !folder?.isDirectory() || !/^[a-f0-9]{12}-[a-f0-9]{12}-[a-f0-9]{24}$/.test(folder.name) ||
+      !folder.name.startsWith(sha.slice(0, 12) + '-')) throw new Error('Unexpected preview directory');
+  return folder.name;
 }
 
 function localPath(path) {
@@ -55,8 +61,9 @@ export function changedPages(files, entries, built) {
 
 export const marker = '<!-- aiinfraguide-pr-preview -->';
 
-export function commentBody(url, sha, pages) {
-  const lines = [marker, `🚀 预览部署完成！[打开预览站](${url}) · \`${sha.slice(0, 7)}\``, ''];
+export function commentBody(url, sha, pages, expires) {
+  const date = new Date(expires * 1000).toISOString().slice(0, 16).replace('T', ' ');
+  const lines = [marker, `🚀 预览部署完成！[打开预览站](${url}) · \`${sha.slice(0, 12)}\``, ''];
   if (!pages.length) {
     lines.push('本次改动没有可单独预览的页面，可从首页检查效果。');
   } else {
@@ -70,6 +77,7 @@ export function commentBody(url, sha, pages) {
     }
     if (pages.length > 25) lines.push('', '仅列出前 25 个页面。');
   }
+  lines.push('', `预览将在 ${date} UTC 后自动清理。更新版本或关闭 PR 时，旧链接会提前失效。`);
   return lines.join('\n');
 }
 
